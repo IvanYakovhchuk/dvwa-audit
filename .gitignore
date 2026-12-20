@@ -1,0 +1,19 @@
+# Python & test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime generated backup inside DVWA setup
+dvwa/config/config.inc.php.bak
+dvwa/vulnerabilities/api/vendor/
+
+# Temporary artifacts
+*.log
+*.tmp

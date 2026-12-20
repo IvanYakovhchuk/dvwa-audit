@@ -1,0 +1,72 @@
+networks:
+  dvwa_isolated:
+    driver: bridge
+    internal: true
+  dvwa_loopback_edge:
+    driver: bridge
+
+volumes:
+  dvwa_db_data:
+  dvwa_api_vendor:
+
+services:
+  proxy:
+    image: docker.io/library/nginx:1.27-alpine
+    container_name: rgr23_dvwa_proxy
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - dvwa
+    networks:
+      - dvwa_isolated
+      - dvwa_loopback_edge
+    ports:
+      - "127.0.0.1:4280:80"
+    restart: unless-stopped
+
+  dvwa:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rgr23_dvwa_app
+    environment:
+      - DBMS=MySQL
+      - DB_SERVER=db
+      - DB_DATABASE=dvwa
+      - DB_USER=dvwa
+      - DB_PASSWORD=p@ssw0rd
+      - DB_PORT=3306
+      - DEFAULT_SECURITY_LEVEL=low
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./dvwa:/var/www/html
+      - dvwa_api_vendor:/var/www/html/vulnerabilities/api/vendor
+    networks:
+      - dvwa_isolated
+    restart: unless-stopped
+
+  db:
+    image: docker.io/library/mariadb:10.11
+    container_name: rgr23_dvwa_db
+    environment:
+      - MYSQL_ROOT_PASSWORD=dvwa_root_synthetic
+      - MYSQL_DATABASE=dvwa
+      - MYSQL_USER=dvwa
+      - MYSQL_PASSWORD=p@ssw0rd
+    volumes:
+      - dvwa_db_data:/var/lib/mysql
+    networks:
+      - dvwa_isolated
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped

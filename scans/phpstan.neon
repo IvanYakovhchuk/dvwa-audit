@@ -1,0 +1,16 @@
+parameters:
+  level: 2
+  scanFiles:
+    - /src/dvwa/dvwa/includes/dvwaPage.inc.php
+  paths:
+    - /src/dvwa/vulnerabilities/exec
+    - /src/dvwa/vulnerabilities/sqli
+    - /src/dvwa/vulnerabilities/fi
+    - /src/dvwa/login.php
+    - /src/dvwa/security.php
+    - /src/dvwa/config/config.inc.php
+  excludePaths:
+    - /src/dvwa/vulnerabilities/exec/help/*
+    - /src/dvwa/vulnerabilities/sqli/help/*
+    - /src/dvwa/vulnerabilities/fi/help/*
+  reportUnmatchedIgnoredErrors: false

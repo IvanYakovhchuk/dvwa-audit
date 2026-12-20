@@ -1,0 +1,48 @@
+rules:
+  - id: rgr23-php-os-command-injection-taint
+    mode: taint
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Потенційна ін'єкція команд ОС (CWE-78): неперевірені вхідні дані з
+      суперглобального масиву ($_REQUEST/$_POST/$_GET) передаються до функції
+      виконання системних команд без валідації за білим списком або екранування.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      impact: HIGH
+      variant: "23"
+    pattern-sources:
+      - pattern: $_REQUEST[$KEY]
+      - pattern: $_POST[$KEY]
+      - pattern: $_GET[$KEY]
+    pattern-sanitizers:
+      - pattern: escapeshellarg(...)
+      - pattern: escapeshellcmd(...)
+      - pattern: filter_var($X, FILTER_VALIDATE_IP, ...)
+      - pattern: filter_var($X, FILTER_VALIDATE_IP)
+      - pattern: intval(...)
+    pattern-sinks:
+      - pattern: shell_exec(...)
+      - pattern: exec(...)
+      - pattern: system(...)
+      - pattern: passthru(...)
+      - pattern: popen(...)
+
+  - id: rgr23-php-weak-md5-password-hash
+    languages: [php]
+    severity: WARNING
+    message: >-
+      Використання криптографічно слабкої геш-функції MD5 для оброблення паролів
+      (CWE-916). Застосовуйте password_hash() з Argon2id або bcrypt.
+    metadata:
+      cwe:
+        - "CWE-916: Use of Password Hash With Insufficient Computational Effort"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+    pattern-either:
+      - pattern: md5($PASS)
+      - pattern: "MD5('...')"

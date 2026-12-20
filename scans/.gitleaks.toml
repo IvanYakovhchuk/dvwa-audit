@@ -1,0 +1,24 @@
+title = "RGR Variant 23 — Gitleaks configuration for DVWA"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "dvwa-hardcoded-db-password"
+description = "Жорстко закодований пароль доступу до СУБД у PHP-конфігурації (CWE-798)"
+regex = '''(?i)\$_DVWA\s*\[\s*['"]db_password['"]\s*\]\s*=\s*(?:getenv\([^)]*\)\s*\?:\s*)?['"]([^'"]{4,})['"]'''
+secretGroup = 1
+keywords = ["db_password"]
+
+[[rules]]
+id = "docker-compose-hardcoded-db-secret"
+description = "Жорстко закодований пароль СУБД у docker-compose.yml (CWE-798)"
+regex = '''(?i)(?:MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|DB_PASSWORD)\s*[:=]\s*([^\s'"]{4,})'''
+secretGroup = 1
+keywords = ["MYSQL_ROOT_PASSWORD", "MYSQL_PASSWORD", "DB_PASSWORD"]
+
+[allowlist]
+paths = [
+  '''(^|/)scans/''',
+  '''(^|/)threat_model/''',
+]

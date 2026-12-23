@@ -32,10 +32,11 @@ services:
   db:
     image: docker.io/library/mariadb:10
     environment:
-      - MYSQL_ROOT_PASSWORD=dvwa
+      # Fixed V-03 (CWE-798): pass MariaDB secrets from external runtime environment.
+      - MYSQL_ROOT_PASSWORD
       - MYSQL_DATABASE=dvwa
       - MYSQL_USER=dvwa
-      - MYSQL_PASSWORD=p@ssw0rd
+      - MYSQL_PASSWORD
     volumes:
       - dvwa:/var/lib/mysql
     networks:

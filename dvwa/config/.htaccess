@@ -1,0 +1,2 @@
+# Fixed V-03 (CWE-530): deny all direct HTTP requests to config directory.
+Require all denied

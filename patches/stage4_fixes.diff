@@ -1,0 +1,547 @@
+﻿diff --git a/docker-compose.yml b/docker-compose.yml
+index 6c6c290..09cc37a 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -39,7 +39,9 @@ services:
+       - DB_SERVER=db
+       - DB_DATABASE=dvwa
+       - DB_USER=dvwa
+-      - DB_PASSWORD=p@ssw0rd
++      # Fixed V-03 (CWE-798): pass DB_PASSWORD from external runtime environment, never hardcode.
++      - DB_PASSWORD
++      - DVWA_ADMIN_PASSWORD
+       - DB_PORT=3306
+       - DEFAULT_SECURITY_LEVEL=low
+     depends_on:
+@@ -56,10 +58,11 @@ services:
+     image: docker.io/library/mariadb:10.11
+     container_name: rgr23_dvwa_db
+     environment:
+-      - MYSQL_ROOT_PASSWORD=dvwa_root_synthetic
++      # Fixed V-03 (CWE-798): pass MariaDB secrets from external runtime environment, never hardcode.
++      - MYSQL_ROOT_PASSWORD
+       - MYSQL_DATABASE=dvwa
+       - MYSQL_USER=dvwa
+-      - MYSQL_PASSWORD=p@ssw0rd
++      - MYSQL_PASSWORD
+     volumes:
+       - dvwa_db_data:/var/lib/mysql
+     networks:
+diff --git a/dvwa/compose.yml b/dvwa/compose.yml
+index 001851c..34ced66 100644
+--- a/dvwa/compose.yml
++++ b/dvwa/compose.yml
+@@ -32,10 +32,11 @@ services:
+   db:
+     image: docker.io/library/mariadb:10
+     environment:
+-      - MYSQL_ROOT_PASSWORD=dvwa
++      # Fixed V-03 (CWE-798): pass MariaDB secrets from external runtime environment.
++      - MYSQL_ROOT_PASSWORD
+       - MYSQL_DATABASE=dvwa
+       - MYSQL_USER=dvwa
+-      - MYSQL_PASSWORD=p@ssw0rd
++      - MYSQL_PASSWORD
+     volumes:
+       - dvwa:/var/lib/mysql
+     networks:
+diff --git a/dvwa/config/config.inc.php.dist b/dvwa/config/config.inc.php.dist
+index 022a597..af275a1 100644
+--- a/dvwa/config/config.inc.php.dist
++++ b/dvwa/config/config.inc.php.dist
+@@ -18,7 +18,9 @@ $_DVWA = array();
+ $_DVWA[ 'db_server' ]   = getenv('DB_SERVER') ?: '127.0.0.1';
+ $_DVWA[ 'db_database' ] = getenv('DB_DATABASE') ?: 'dvwa';
+ $_DVWA[ 'db_user' ]     = getenv('DB_USER') ?: 'dvwa';
+-$_DVWA[ 'db_password' ] = getenv('DB_PASSWORD') ?: 'p@ssw0rd';
++// Fixed V-03 (CWE-798): removed hardcoded fallback DB password; require DB_PASSWORD from environment.
++$dbPassword             = getenv('DB_PASSWORD');
++$_DVWA[ 'db_password' ] = ( $dbPassword !== false ) ? $dbPassword : '';
+ $_DVWA[ 'db_port']      = getenv('DB_PORT') ?: '3306';
+ 
+ # ReCAPTCHA settings
+diff --git a/dvwa/dvwa/includes/DBMS/MySQL.php b/dvwa/dvwa/includes/DBMS/MySQL.php
+index b30ad40..8b70674 100644
+--- a/dvwa/dvwa/includes/DBMS/MySQL.php
++++ b/dvwa/dvwa/includes/DBMS/MySQL.php
+@@ -39,7 +39,8 @@ if( !@((bool)mysqli_query($GLOBALS["___mysqli_ston"], "USE " . $_DVWA[ 'db_datab
+ 	dvwaPageReload();
+ }
+ 
+-$create_tb = "CREATE TABLE users (user_id int(6),first_name varchar(15),last_name varchar(15), user varchar(15), password varchar(32),avatar varchar(70), last_login TIMESTAMP, failed_login INT(3), role VARCHAR(20) DEFAULT 'user', account_enabled TINYINT(1) DEFAULT 1, PRIMARY KEY (user_id));";
++// Fixed V-05 (CWE-916): widened password column to VARCHAR(255) for salted bcrypt hashes.
++$create_tb = "CREATE TABLE users (user_id int(6),first_name varchar(15),last_name varchar(15), user varchar(15), password varchar(255),avatar varchar(70), last_login TIMESTAMP, failed_login INT(3), role VARCHAR(20) DEFAULT 'user', account_enabled TINYINT(1) DEFAULT 1, PRIMARY KEY (user_id));";
+ if( !mysqli_query($GLOBALS["___mysqli_ston"],  $create_tb ) ) {
+ 	dvwaMessagePush( "Table could not be created<br />SQL: " . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) );
+ 	dvwaPageReload();
+@@ -51,17 +52,40 @@ dvwaMessagePush( "'users' table was created." );
+ $base_dir= str_replace ("setup.php", "", $_SERVER['SCRIPT_NAME']);
+ $avatarUrl  = $base_dir . 'hackable/users/';
+ 
+-$insert = "INSERT INTO users (user_id, first_name, last_name, user, password, avatar, last_login, failed_login) VALUES
+-	('1','admin','admin','admin',MD5('password'),'{$avatarUrl}admin.jpg', NOW(), '0'),
+-	('2','Gordon','Brown','gordonb',MD5('abc123'),'{$avatarUrl}gordonb.jpg', NOW(), '0'),
+-	('3','Hack','Me','1337',MD5('charley'),'{$avatarUrl}1337.jpg', NOW(), '0'),
+-	('4','Pablo','Picasso','pablo',MD5('letmein'),'{$avatarUrl}pablo.jpg', NOW(), '0'),
+-	('5','Bob','Smith','smithy',MD5('password'),'{$avatarUrl}smithy.jpg', NOW(), '0');";
+-if( !mysqli_query($GLOBALS["___mysqli_ston"],  $insert ) ) {
+-	dvwaMessagePush( "Data could not be inserted into 'users' table<br />SQL: " . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) );
++// Fixed V-05 (CWE-916, CWE-521): unique synthetic passwords hashed via salted bcrypt (cost 12) + prepared statement.
++$adminSeedPass = getenv( 'DVWA_ADMIN_PASSWORD' );
++$seedUsers = array(
++	array( 1, 'admin',  'admin',   'admin',   ( $adminSeedPass !== false && $adminSeedPass !== '' ) ? $adminSeedPass : 'Rgr23_Admin!94xK', "{$avatarUrl}admin.jpg" ),
++	array( 2, 'Gordon', 'Brown',   'gordonb', 'Rgr23_Gordon!72mP', "{$avatarUrl}gordonb.jpg" ),
++	array( 3, 'Hack',   'Me',      '1337',    'Rgr23_User3!51qL',  "{$avatarUrl}1337.jpg" ),
++	array( 4, 'Pablo',  'Picasso', 'pablo',   'Rgr23_Pablo!83vN',  "{$avatarUrl}pablo.jpg" ),
++	array( 5, 'Bob',    'Smith',   'smithy',  'Rgr23_Smithy!64wT', "{$avatarUrl}smithy.jpg" ),
++);
++
++$insertStmt = mysqli_prepare(
++	$GLOBALS["___mysqli_ston"],
++	'INSERT INTO users (user_id, first_name, last_name, user, password, avatar, last_login, failed_login) VALUES (?, ?, ?, ?, ?, ?, NOW(), 0)'
++);
++if( !$insertStmt ) {
++	dvwaMessagePush( "Could not prepare insert statement for 'users' table." );
+ 	dvwaPageReload();
+ }
+-dvwaMessagePush( "Data inserted into 'users' table." );
++foreach( $seedUsers as $u ) {
++	$uid   = $u[0];
++	$first = $u[1];
++	$last  = $u[2];
++	$uname = $u[3];
++	$hash  = password_hash( $u[4], PASSWORD_BCRYPT, array( 'cost' => 12 ) );
++	$av    = $u[5];
++	mysqli_stmt_bind_param( $insertStmt, 'isssss', $uid, $first, $last, $uname, $hash, $av );
++	if( !mysqli_stmt_execute( $insertStmt ) ) {
++		mysqli_stmt_close( $insertStmt );
++		dvwaMessagePush( "Data could not be inserted into 'users' table." );
++		dvwaPageReload();
++	}
++}
++mysqli_stmt_close( $insertStmt );
++dvwaMessagePush( "Data inserted into 'users' table with salted bcrypt hashes." );
+ 
+ // Set admin user role
+ $update_admin = "UPDATE users SET role = 'admin' WHERE user = 'admin';";
+@@ -122,15 +146,12 @@ if( !mysqli_query($GLOBALS["___mysqli_ston"], $insert) ) {
+ }
+ dvwaMessagePush( "Data inserted into 'guestbook' table." );
+ 
+-// Copy .bak for a fun directory listing vuln
+-$conf = DVWA_WEB_PAGE_TO_ROOT . 'config/config.inc.php';
++// Fixed V-03 (CWE-530): disabled automatic .bak creation and remove stale backup if present.
+ $bakconf = DVWA_WEB_PAGE_TO_ROOT . 'config/config.inc.php.bak';
+-if (file_exists($conf)) {
+-    // Who cares if it fails. Suppress.
+-    @copy($conf, $bakconf);
++if (file_exists($bakconf)) {
++    @unlink($bakconf);
+ }
+-
+-dvwaMessagePush( "Backup file /config/config.inc.php.bak automatically created" );
++dvwaMessagePush( "Backup file /config/config.inc.php.bak creation disabled (V-03 fixed)." );
+ 
+ // Create payroll table (data for the 'AI Assistant' module)
+ $create_tb_payroll = "CREATE TABLE payroll (
+diff --git a/dvwa/dvwa/includes/dvwaPage.inc.php b/dvwa/dvwa/includes/dvwaPage.inc.php
+index 7941940..252d2bb 100644
+--- a/dvwa/dvwa/includes/dvwaPage.inc.php
++++ b/dvwa/dvwa/includes/dvwaPage.inc.php
+@@ -43,72 +43,42 @@ if( !isset( $_COOKIE[ 'security' ] ) || !in_array( $_COOKIE[ 'security' ], $secu
+  * flags and the new id (or the same one if we wish to keep it).
+ */
+ function dvwa_start_session() {
+-	// This will setup the session cookie based on
+-	// the security level.
+-
+-	$security_level = dvwaSecurityLevelGet();
+-	if ($security_level == 'impossible') {
+-		$httponly = true;
+-		$samesite = "Strict";
+-	}
+-	else {
+-		$httponly = false;
+-		$samesite = "";
+-	}
+-
++	// Fixed V-04 (CWE-384, CWE-1004): enforce HttpOnly, SameSite=Strict and session regeneration on all levels.
++	$httponly    = true;
++	$samesite    = 'Strict';
+ 	$maxlifetime = 86400;
+-	$secure = false;
+-	$domain = parse_url($_SERVER['HTTP_HOST'], PHP_URL_HOST);
+-
+-	/*
+-	 * Need to do this as you can't update the settings of a session
+-	 * while it is open. So check if one is open, close it if needed
+-	 * then update the values and start it again.
+-	*/
++	$secure      = ( !empty( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] !== 'off' );
++	$domain      = '';
++
+ 	if (session_status() == PHP_SESSION_ACTIVE) {
+ 		session_write_close();
+ 	}
+ 
+ 	session_set_cookie_params([
+ 		'lifetime' => $maxlifetime,
+-		'path' => '/',
+-		'domain' => $domain,
+-		'secure' => $secure,
++		'path'     => '/',
++		'domain'   => $domain,
++		'secure'   => $secure,
+ 		'httponly' => $httponly,
+-		'samesite' => $samesite
++		'samesite' => $samesite,
+ 	]);
+ 
+-	/*
+-	 * We need to force a new Set-Cookie header with the updated flags by updating
+-	 * the session id, either regenerating it or setting it to a value, because
+-	 * session_start() might not generate a Set-Cookie header if a cookie already
+-	 * exists.
+-	 *
+-	 * For impossible security level, we regenerate the session id, PHP will
+-	 * generate a new random id. This is good security practice because it
+-	 * prevents the reuse of a previous unauthenticated id that an attacker
+-	 * might have knowledge of (aka session fixation attack).
+-   *
+-	 * For lower levels, we want to allow session fixation attacks, so if an id
+-	 * already exists, we don't want it to change after authentication. We thus
+-	 * set the id to its previous value using session_id(), which will force
+-	 * the Set-Cookie header.
+-	*/
+-	if ($security_level == 'impossible') {
+-		session_start();
+-		session_regenerate_id(); // force a new id to be generated
+-	}
+-	else {
+-		if (isset($_COOKIE[session_name()])) // if a session id already exists
+-			session_id($_COOKIE[session_name()]); // we keep the same id
+-		session_start(); // otherwise a new one will be generated here
+-	}
++	session_start();
++	session_regenerate_id(true);
+ }
+ 
+ if (array_key_exists ("Login", $_POST) && $_POST['Login'] == "Login") {
+ 	dvwa_start_session();
+ } else {
+ 	if (!session_id()) {
++		session_set_cookie_params([
++			'lifetime' => 86400,
++			'path'     => '/',
++			'domain'   => '',
++			'secure'   => ( !empty( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] !== 'off' ),
++			'httponly' => true,
++			'samesite' => 'Strict',
++		]);
+ 		session_start();
+ 	}
+ }
+@@ -216,14 +186,15 @@ function dvwaSecurityLevelGet() {
+ }
+ 
+ function dvwaSecurityLevelSet( $pSecurityLevel ) {
+-	if( $pSecurityLevel == 'impossible' ) {
+-		$httponly = true;
+-	}
+-	else {
+-		$httponly = false;
+-	}
+-
+-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
++	// Fixed V-04 (CWE-1004): enforce HttpOnly and SameSite=Strict for security cookie on all levels.
++	setcookie( 'security', $pSecurityLevel, [
++		'expires'  => 0,
++		'path'     => '/',
++		'domain'   => '',
++		'secure'   => ( !empty( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] !== 'off' ),
++		'httponly' => true,
++		'samesite' => 'Strict',
++	] );
+ 	$_COOKIE['security'] = $pSecurityLevel;
+ }
+ 
+@@ -638,17 +609,17 @@ function checkToken( $user_token, $session_token, $returnURL ) {  # Validate the
+ 		return true;
+ 	}
+ 
+-	if( $user_token !== $session_token || !isset( $session_token ) ) {
++	if( !is_string( $session_token ) || $session_token === '' || !is_string( $user_token ) || !hash_equals( $session_token, $user_token ) ) {
+ 		dvwaMessagePush( 'CSRF token is incorrect' );
+ 		dvwaRedirect( $returnURL );
+ 	}
+ }
+ 
+-function generateSessionToken() {  # Generate a brand new (CSRF) token
++function generateSessionToken() {  # Generate a cryptographically secure (CSRF) token (Fixed V-04 / CWE-330)
+ 	if( isset( $_SESSION[ 'session_token' ] ) ) {
+ 		destroySessionToken();
+ 	}
+-	$_SESSION[ 'session_token' ] = md5( uniqid() );
++	$_SESSION[ 'session_token' ] = bin2hex( random_bytes( 32 ) );
+ }
+ 
+ function destroySessionToken() {  # Destroy any session with the name 'session_token'
+diff --git a/dvwa/login.php b/dvwa/login.php
+index 21023ed..d665bc9 100644
+--- a/dvwa/login.php
++++ b/dvwa/login.php
+@@ -15,19 +15,14 @@ if( isset( $_POST[ 'Login' ] ) ) {
+ 		$session_token = "";
+ 	}
+ 
+-	checkToken( $_REQUEST[ 'user_token' ], $session_token, 'login.php' );
++	$submittedToken = isset( $_REQUEST[ 'user_token' ] ) && is_string( $_REQUEST[ 'user_token' ] ) ? $_REQUEST[ 'user_token' ] : '';
++	checkToken( $submittedToken, $session_token, 'login.php' );
+ 
+-	$user = $_POST[ 'username' ];
+-	$user = stripslashes( $user );
+-	$user = ((isset($GLOBALS["___mysqli_ston"]) && is_object($GLOBALS["___mysqli_ston"])) ? mysqli_real_escape_string($GLOBALS["___mysqli_ston"],  $user ) : ((trigger_error("[MySQLConverterToo] Fix the mysql_escape_string() call! This code does not work.", E_USER_ERROR)) ? "" : ""));
++	$user    = isset( $_POST[ 'username' ] ) && is_string( $_POST[ 'username' ] ) ? trim( $_POST[ 'username' ] ) : '';
++	$rawPass = isset( $_POST[ 'password' ] ) && is_string( $_POST[ 'password' ] ) ? $_POST[ 'password' ] : '';
+ 
+-	$pass = $_POST[ 'password' ];
+-	$pass = stripslashes( $pass );
+-	$pass = ((isset($GLOBALS["___mysqli_ston"]) && is_object($GLOBALS["___mysqli_ston"])) ? mysqli_real_escape_string($GLOBALS["___mysqli_ston"],  $pass ) : ((trigger_error("[MySQLConverterToo] Fix the mysql_escape_string() call! This code does not work.", E_USER_ERROR)) ? "" : ""));
+-	$pass = md5( $pass );
+-
+-	// Validate that username and password are not empty (improved login validation).
+-	if( trim( $user ) === '' || trim( $_POST[ 'password' ] ) === '' ) {
++	// Validate that username and password are not empty.
++	if( $user === '' || trim( $rawPass ) === '' ) {
+ 		dvwaMessagePush( 'Username and password cannot be empty. Login failed.' );
+ 		dvwaRedirect( 'login.php' );
+ 		exit;
+@@ -38,17 +33,25 @@ if( isset( $_POST[ 'Login' ] ) ) {
+ 				WHERE table_schema='{$_DVWA['db_database']}' AND table_name='users'
+ 				LIMIT 1");
+ 	$result = @mysqli_query($GLOBALS["___mysqli_ston"],  $query );
+-	if( mysqli_num_rows( $result ) != 1 ) {
++	if( !$result || mysqli_num_rows( $result ) != 1 ) {
+ 		dvwaMessagePush( "First time using DVWA.<br />Need to run 'setup.php'." );
+ 		dvwaRedirect( DVWA_WEB_PAGE_TO_ROOT . 'setup.php' );
+ 	}
+ 
+-	$query  = "SELECT * FROM `users` WHERE user='$user' AND password='$pass';";
+-	$result = @mysqli_query($GLOBALS["___mysqli_ston"],  $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '.<br />Try <a href="setup.php">installing again</a>.</pre>' );
+-	if( $result && mysqli_num_rows( $result ) == 1 ) {    // Login Successful...
+-		dvwaMessagePush( "You have logged in as '{$user}'" );
+-		dvwaLogin( $user );
+-		dvwaRedirect( DVWA_WEB_PAGE_TO_ROOT . 'index.php' );
++	// Fixed V-05 (CWE-916): prepared statement lookup + salted bcrypt verification via password_verify().
++	$stmt = mysqli_prepare( $GLOBALS["___mysqli_ston"], 'SELECT user, password FROM `users` WHERE user = ? LIMIT 1' );
++	if( $stmt ) {
++		mysqli_stmt_bind_param( $stmt, 's', $user );
++		mysqli_stmt_execute( $stmt );
++		$stmtResult = mysqli_stmt_get_result( $stmt );
++		$row        = $stmtResult ? mysqli_fetch_assoc( $stmtResult ) : null;
++		mysqli_stmt_close( $stmt );
++
++		if( is_array( $row ) && isset( $row['password'] ) && password_verify( $rawPass, $row['password'] ) ) {
++			dvwaMessagePush( "You have logged in as '{$row['user']}'" );
++			dvwaLogin( $row['user'] );
++			dvwaRedirect( DVWA_WEB_PAGE_TO_ROOT . 'index.php' );
++		}
+ 	}
+ 
+ 	// Login failed
+diff --git a/dvwa/vulnerabilities/exec/index.php b/dvwa/vulnerabilities/exec/index.php
+index 6a0de9e..9d2b8f5 100644
+--- a/dvwa/vulnerabilities/exec/index.php
++++ b/dvwa/vulnerabilities/exec/index.php
+@@ -45,8 +45,8 @@ $page[ 'body' ] .= "
+ 				<input type=\"submit\" name=\"Submit\" value=\"Submit\">
+ 			</p>\n";
+ 
+-if( $vulnerabilityFile == 'impossible.php' )
+-	$page[ 'body' ] .= "			" . tokenField();
++// Fixed V-04 (CWE-352): emit anti-CSRF hidden token field on all security levels.
++$page[ 'body' ] .= "			" . tokenField();
+ 
+ $page[ 'body' ] .= "
+ 		</form>
+diff --git a/dvwa/vulnerabilities/exec/source/high.php b/dvwa/vulnerabilities/exec/source/high.php
+index 54c1136..aea4244 100644
+--- a/dvwa/vulnerabilities/exec/source/high.php
++++ b/dvwa/vulnerabilities/exec/source/high.php
+@@ -1,37 +1,4 @@
+ <?php
+ 
+-if( isset( $_POST[ 'Submit' ]  ) ) {
+-	// Get input
+-	$target = trim($_REQUEST[ 'ip' ]);
+-
+-	// Set blacklist
+-	$substitutions = array(
+-		'||' => '',
+-		'&'  => '',
+-		';'  => '',
+-		'| ' => '',
+-		'-'  => '',
+-		'$'  => '',
+-		'('  => '',
+-		')'  => '',
+-		'`'  => '',
+-	);
+-
+-	// Remove any of the characters in the array (blacklist).
+-	$target = str_replace( array_keys( $substitutions ), $substitutions, $target );
+-
+-	// Determine OS and execute the ping command.
+-	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
+-		// Windows
+-		$cmd = shell_exec( 'ping  ' . $target );
+-	}
+-	else {
+-		// *nix
+-		$cmd = shell_exec( 'ping  -c 4 ' . $target );
+-	}
+-
+-	// Feedback for the end user
+-	$html .= "<pre>{$cmd}</pre>";
+-}
+-
+-?>
++// Fixed V-02 (CWE-78, CWE-184): replaced defective '| ' blacklist with unified IPv4 whitelist + shell-less proc_open().
++require_once __DIR__ . '/safe_ping.php';
+diff --git a/dvwa/vulnerabilities/exec/source/impossible.php b/dvwa/vulnerabilities/exec/source/impossible.php
+index aa49551..81b9087 100644
+--- a/dvwa/vulnerabilities/exec/source/impossible.php
++++ b/dvwa/vulnerabilities/exec/source/impossible.php
+@@ -1,41 +1,4 @@
+ <?php
+ 
+-if( isset( $_POST[ 'Submit' ]  ) ) {
+-	// Check Anti-CSRF token
+-	checkToken( $_REQUEST[ 'user_token' ], $_SESSION[ 'session_token' ], 'index.php' );
+-
+-	// Get input
+-	$target = $_REQUEST[ 'ip' ];
+-	$target = stripslashes( $target );
+-
+-	// Split the IP into 4 octects
+-	$octet = explode( ".", $target );
+-
+-	// Check IF each octet is an integer
+-	if( ( is_numeric( $octet[0] ) ) && ( is_numeric( $octet[1] ) ) && ( is_numeric( $octet[2] ) ) && ( is_numeric( $octet[3] ) ) && ( sizeof( $octet ) == 4 ) ) {
+-		// If all 4 octets are int's put the IP back together.
+-		$target = $octet[0] . '.' . $octet[1] . '.' . $octet[2] . '.' . $octet[3];
+-
+-		// Determine OS and execute the ping command.
+-		if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
+-			// Windows
+-			$cmd = shell_exec( 'ping  ' . $target );
+-		}
+-		else {
+-			// *nix
+-			$cmd = shell_exec( 'ping  -c 4 ' . $target );
+-		}
+-
+-		// Feedback for the end user
+-		$html .= "<pre>{$cmd}</pre>";
+-	}
+-	else {
+-		// Ops. Let the user name theres a mistake
+-		$html .= '<pre>ERROR: You have entered an invalid IP.</pre>';
+-	}
+-}
+-
+-// Generate Anti-CSRF token
+-generateSessionToken();
+-
+-?>
++// Defense-in-depth: unified IPv4 whitelist + shell-less proc_open() + anti-CSRF handler.
++require_once __DIR__ . '/safe_ping.php';
+diff --git a/dvwa/vulnerabilities/exec/source/low.php b/dvwa/vulnerabilities/exec/source/low.php
+index e4a7f59..6d5a908 100644
+--- a/dvwa/vulnerabilities/exec/source/low.php
++++ b/dvwa/vulnerabilities/exec/source/low.php
+@@ -1,21 +1,4 @@
+ <?php
+ 
+-if( isset( $_POST[ 'Submit' ]  ) ) {
+-	// Get input
+-	$target = $_REQUEST[ 'ip' ];
+-
+-	// Determine OS and execute the ping command.
+-	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
+-		// Windows
+-		$cmd = shell_exec( 'ping  ' . $target );
+-	}
+-	else {
+-		// *nix
+-		$cmd = shell_exec( 'ping  -c 4 ' . $target );
+-	}
+-
+-	// Feedback for the end user
+-	$html .= "<pre>{$cmd}</pre>";
+-}
+-
+-?>
++// Fixed V-01 (CWE-78): delegate to unified IPv4 whitelist + shell-less proc_open() + anti-CSRF handler.
++require_once __DIR__ . '/safe_ping.php';
+diff --git a/dvwa/vulnerabilities/exec/source/medium.php b/dvwa/vulnerabilities/exec/source/medium.php
+index c7c1564..17f167a 100644
+--- a/dvwa/vulnerabilities/exec/source/medium.php
++++ b/dvwa/vulnerabilities/exec/source/medium.php
+@@ -1,30 +1,4 @@
+ <?php
+ 
+-if( isset( $_POST[ 'Submit' ]  ) ) {
+-	// Get input
+-	$target = $_REQUEST[ 'ip' ];
+-
+-	// Set blacklist
+-	$substitutions = array(
+-		'&&' => '',
+-		';'  => '',
+-	);
+-
+-	// Remove any of the characters in the array (blacklist).
+-	$target = str_replace( array_keys( $substitutions ), $substitutions, $target );
+-
+-	// Determine OS and execute the ping command.
+-	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
+-		// Windows
+-		$cmd = shell_exec( 'ping  ' . $target );
+-	}
+-	else {
+-		// *nix
+-		$cmd = shell_exec( 'ping  -c 4 ' . $target );
+-	}
+-
+-	// Feedback for the end user
+-	$html .= "<pre>{$cmd}</pre>";
+-}
+-
+-?>
++// Fixed V-02 (CWE-78, CWE-184): replaced incomplete blacklist with unified IPv4 whitelist + shell-less proc_open().
++require_once __DIR__ . '/safe_ping.php';
+diff --git a/nginx.conf b/nginx.conf
+index 61204ad..41c9254 100644
+--- a/nginx.conf
++++ b/nginx.conf
+@@ -2,6 +2,19 @@ server {
+     listen 80;
+     server_name 127.0.0.1 localhost;
+ 
++    # Fixed V-03 (CWE-530): deny direct HTTP access to configuration and backup files.
++    location ~* ^/config/ {
++        return 403;
++    }
++
++    location ~* \.(bak|dist|env|sql|old|orig)$ {
++        return 403;
++    }
++
++    # Defense-in-depth HTTP response headers.
++    add_header X-Content-Type-Options "nosniff" always;
++    add_header X-Frame-Options "DENY" always;
++
+     location / {
+         proxy_pass http://dvwa:80;
+         proxy_set_header Host $http_host;

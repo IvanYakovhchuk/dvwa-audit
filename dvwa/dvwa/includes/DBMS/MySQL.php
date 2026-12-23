@@ -39,7 +39,8 @@ if( !@((bool)mysqli_query($GLOBALS["___mysqli_ston"], "USE " . $_DVWA[ 'db_datab
 	dvwaPageReload();
 }
 
-$create_tb = "CREATE TABLE users (user_id int(6),first_name varchar(15),last_name varchar(15), user varchar(15), password varchar(32),avatar varchar(70), last_login TIMESTAMP, failed_login INT(3), role VARCHAR(20) DEFAULT 'user', account_enabled TINYINT(1) DEFAULT 1, PRIMARY KEY (user_id));";
+// Fixed V-05 (CWE-916): widened password column to VARCHAR(255) for salted bcrypt hashes.
+$create_tb = "CREATE TABLE users (user_id int(6),first_name varchar(15),last_name varchar(15), user varchar(15), password varchar(255),avatar varchar(70), last_login TIMESTAMP, failed_login INT(3), role VARCHAR(20) DEFAULT 'user', account_enabled TINYINT(1) DEFAULT 1, PRIMARY KEY (user_id));";
 if( !mysqli_query($GLOBALS["___mysqli_ston"],  $create_tb ) ) {
 	dvwaMessagePush( "Table could not be created<br />SQL: " . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) );
 	dvwaPageReload();
@@ -51,17 +52,40 @@ dvwaMessagePush( "'users' table was created." );
 $base_dir= str_replace ("setup.php", "", $_SERVER['SCRIPT_NAME']);
 $avatarUrl  = $base_dir . 'hackable/users/';
 
-$insert = "INSERT INTO users (user_id, first_name, last_name, user, password, avatar, last_login, failed_login) VALUES
-	('1','admin','admin','admin',MD5('password'),'{$avatarUrl}admin.jpg', NOW(), '0'),
-	('2','Gordon','Brown','gordonb',MD5('abc123'),'{$avatarUrl}gordonb.jpg', NOW(), '0'),
-	('3','Hack','Me','1337',MD5('charley'),'{$avatarUrl}1337.jpg', NOW(), '0'),
-	('4','Pablo','Picasso','pablo',MD5('letmein'),'{$avatarUrl}pablo.jpg', NOW(), '0'),
-	('5','Bob','Smith','smithy',MD5('password'),'{$avatarUrl}smithy.jpg', NOW(), '0');";
-if( !mysqli_query($GLOBALS["___mysqli_ston"],  $insert ) ) {
-	dvwaMessagePush( "Data could not be inserted into 'users' table<br />SQL: " . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) );
+// Fixed V-05 (CWE-916, CWE-521): unique synthetic passwords hashed via salted bcrypt (cost 12) + prepared statement.
+$adminSeedPass = getenv( 'DVWA_ADMIN_PASSWORD' );
+$seedUsers = array(
+	array( 1, 'admin',  'admin',   'admin',   ( $adminSeedPass !== false && $adminSeedPass !== '' ) ? $adminSeedPass : 'Rgr23_Admin!94xK', "{$avatarUrl}admin.jpg" ),
+	array( 2, 'Gordon', 'Brown',   'gordonb', 'Rgr23_Gordon!72mP', "{$avatarUrl}gordonb.jpg" ),
+	array( 3, 'Hack',   'Me',      '1337',    'Rgr23_User3!51qL',  "{$avatarUrl}1337.jpg" ),
+	array( 4, 'Pablo',  'Picasso', 'pablo',   'Rgr23_Pablo!83vN',  "{$avatarUrl}pablo.jpg" ),
+	array( 5, 'Bob',    'Smith',   'smithy',  'Rgr23_Smithy!64wT', "{$avatarUrl}smithy.jpg" ),
+);
+
+$insertStmt = mysqli_prepare(
+	$GLOBALS["___mysqli_ston"],
+	'INSERT INTO users (user_id, first_name, last_name, user, password, avatar, last_login, failed_login) VALUES (?, ?, ?, ?, ?, ?, NOW(), 0)'
+);
+if( !$insertStmt ) {
+	dvwaMessagePush( "Could not prepare insert statement for 'users' table." );
 	dvwaPageReload();
 }
-dvwaMessagePush( "Data inserted into 'users' table." );
+foreach( $seedUsers as $u ) {
+	$uid   = $u[0];
+	$first = $u[1];
+	$last  = $u[2];
+	$uname = $u[3];
+	$hash  = password_hash( $u[4], PASSWORD_BCRYPT, array( 'cost' => 12 ) );
+	$av    = $u[5];
+	mysqli_stmt_bind_param( $insertStmt, 'isssss', $uid, $first, $last, $uname, $hash, $av );
+	if( !mysqli_stmt_execute( $insertStmt ) ) {
+		mysqli_stmt_close( $insertStmt );
+		dvwaMessagePush( "Data could not be inserted into 'users' table." );
+		dvwaPageReload();
+	}
+}
+mysqli_stmt_close( $insertStmt );
+dvwaMessagePush( "Data inserted into 'users' table with salted bcrypt hashes." );
 
 // Set admin user role
 $update_admin = "UPDATE users SET role = 'admin' WHERE user = 'admin';";
@@ -122,15 +146,12 @@ if( !mysqli_query($GLOBALS["___mysqli_ston"], $insert) ) {
 }
 dvwaMessagePush( "Data inserted into 'guestbook' table." );
 
-// Copy .bak for a fun directory listing vuln
-$conf = DVWA_WEB_PAGE_TO_ROOT . 'config/config.inc.php';
+// Fixed V-03 (CWE-530): disabled automatic .bak creation and remove stale backup if present.
 $bakconf = DVWA_WEB_PAGE_TO_ROOT . 'config/config.inc.php.bak';
-if (file_exists($conf)) {
-    // Who cares if it fails. Suppress.
-    @copy($conf, $bakconf);
+if (file_exists($bakconf)) {
+    @unlink($bakconf);
 }
-
-dvwaMessagePush( "Backup file /config/config.inc.php.bak automatically created" );
+dvwaMessagePush( "Backup file /config/config.inc.php.bak creation disabled (V-03 fixed)." );
 
 // Create payroll table (data for the 'AI Assistant' module)
 $create_tb_payroll = "CREATE TABLE payroll (

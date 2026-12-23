@@ -10,7 +10,8 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Runtime generated backup inside DVWA setup
+# Runtime generated backup & local secrets
+.env
 dvwa/config/config.inc.php.bak
 dvwa/vulnerabilities/api/vendor/
 

@@ -18,12 +18,21 @@
 
 ## Розгортання ізольованого стенда
 
+Секрети БД не зберігаються у репозиторії (виправлення `V-03`, CWE-798). Задайте синтетичні змінні середовища у зовнішньому `.env`-файлі (за зразком `.env.example`) або в поточній оболонці:
+
 ```bash
-docker compose up -d --build
+docker compose --env-file /path/to/stand.env up -d --build
 docker compose ps
 ```
 
-Після запуску ініціалізуйте синтетичну БД на `http://127.0.0.1:4280/setup.php` (кнопка *Create / Reset Database*), далі виконайте вхід на `http://127.0.0.1:4280/login.php` (синтетичні облікові дані за замовчуванням: `admin` / `password`).
+Після запуску ініціалізуйте синтетичну БД на `http://127.0.0.1:4280/setup.php` (кнопка *Create / Reset Database*), далі виконайте вхід на `http://127.0.0.1:4280/login.php` із синтетичним паролем `DVWA_ADMIN_PASSWORD` (зберігається в MariaDB як солоний `bcrypt`, `V-05`).
+
+### Запуск регресійних тестів і повторного сканування (Етап 4)
+
+```bash
+pytest -v tests/test_security_regressions.py
+python scans/run_scans.py after
+```
 
 ### Перевірка ізоляції мережі
 

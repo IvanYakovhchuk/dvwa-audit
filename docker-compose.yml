@@ -39,7 +39,9 @@ services:
       - DB_SERVER=db
       - DB_DATABASE=dvwa
       - DB_USER=dvwa
-      - DB_PASSWORD=p@ssw0rd
+      # Fixed V-03 (CWE-798): pass DB_PASSWORD from external runtime environment, never hardcode.
+      - DB_PASSWORD
+      - DVWA_ADMIN_PASSWORD
       - DB_PORT=3306
       - DEFAULT_SECURITY_LEVEL=low
     depends_on:
@@ -56,10 +58,11 @@ services:
     image: docker.io/library/mariadb:10.11
     container_name: rgr23_dvwa_db
     environment:
-      - MYSQL_ROOT_PASSWORD=dvwa_root_synthetic
+      # Fixed V-03 (CWE-798): pass MariaDB secrets from external runtime environment, never hardcode.
+      - MYSQL_ROOT_PASSWORD
       - MYSQL_DATABASE=dvwa
       - MYSQL_USER=dvwa
-      - MYSQL_PASSWORD=p@ssw0rd
+      - MYSQL_PASSWORD
     volumes:
       - dvwa_db_data:/var/lib/mysql
     networks:

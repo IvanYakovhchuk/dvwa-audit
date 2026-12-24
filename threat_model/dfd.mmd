@@ -28,9 +28,9 @@ flowchart LR
     P5 -->|F7: stdout команди ОС| P3
     P2 -->|F8a: SQL SELECT users| DS2
     P4 -->|F8b: SQL-запити модулів| DS2
-    DS2 -->|F9: вибірки даних БД| P2
-    P2 -->|F10a: читання config.inc.php / сесій| DS1
-    P4 -->|F10b: include файлів / запис config.bak| DS1
-    P1 -->|F11: запис подій у журнали| DS3
+    DS2 -->|F9: вибірки БД| P4
+    P1 -->|F10a: config.inc.php, сесії PHP| DS1
+    P4 -->|F10b: include / config.bak| DS1
+    P4 -->|F11: запис подій у журнали| DS3
 
     classDef ext fill:#eaeaea,stroke:#333333,stroke-width:1.5px;

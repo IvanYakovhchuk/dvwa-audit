@@ -13,7 +13,7 @@
 | **PHPStan 2.x (level 2)** | 36 (18 файлів) | 31 (14 файлів) | −5 (−13,9 %) | Усі змінені файли `exec/source/*` та `safe_ping.php` проходять аналіз із 0 зауважень. |
 | **Gitleaks (`--no-git`)** | 24 (8 TP, 16 FP) | 16 (0 TP, 16 FP) | −8 TP (−100 % TP) | Усунуто всі 8 істинних витоків паролів БД (`config.inc.php`, `.dist`, `.bak`, `docker-compose.yml`, `dvwa/compose.yml`); залишились лише 16 FP у `README.*.md` і `csrf/help/help.php`. |
 | **Trivy FS (Composer + IaC)** | 0 CVE; 4 misconfig | 0 CVE; 4 misconfig | 0 | 6 Composer-залежностей без відомих CVE; `DS-0002` (root Apache master у `dvwa/Dockerfile`) — залишковий інфраструктурний ризик (Розділ 5). |
-| **Trivy Image + SBOM** | 0 Composer; 1607 ОС (2 CRIT); 205 комп. | 0 Composer; 2058 ОС (2 CRIT); 205 комп. | 0 CRIT; +451 ОС* | Приріст ОС-записів зумовлений оновленням бази `trivy-db` між запусками (переважно статус `UNKNOWN`: 15 → 391); `CVE-2026-143060` (FP) та `CVE-2026-6653` (`libxml2`, `fix=None`) без змін. |
+| **Trivy Image + SBOM** | 0 Composer; 1607 ОС (2 CRIT, 107 HIGH); 205 комп. | 0 Composer; 2058 ОС* (2 CRIT, 144 HIGH); 205 комп. | 0 CRIT; +451 ОС* | Приріст ОС-записів зумовлений оновленням бази `trivy-db` між запусками (переважно статус `UNKNOWN`: 15 → 391 та `HIGH`: 107 → 144 у 37 пакетах); `CVE-2026-143060` (FP) та `CVE-2026-6653` (`libxml2`, `fix=None`) без змін. |
 
 ## 2. Пояснення залишкових знахідок Semgrep (`scans/after/semgrep.json`)
 

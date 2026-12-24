@@ -1,4 +1,16 @@
-﻿diff --git a/docker-compose.yml b/docker-compose.yml
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..2b3fa83
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,6 @@
++# Template for isolated synthetic DVWA stand (copy outside the scanned repo or export in shell).
++# Do NOT commit populated secrets to Git.
++DB_PASSWORD=""
++MYSQL_PASSWORD=""
++MYSQL_ROOT_PASSWORD=""
++DVWA_ADMIN_PASSWORD=""
+diff --git a/docker-compose.yml b/docker-compose.yml
 index 6c6c290..09cc37a 100644
 --- a/docker-compose.yml
 +++ b/docker-compose.yml
@@ -45,6 +57,14 @@ index 001851c..34ced66 100644
      volumes:
        - dvwa:/var/lib/mysql
      networks:
+diff --git a/dvwa/config/.htaccess b/dvwa/config/.htaccess
+new file mode 100644
+index 0000000..c4cc8e1
+--- /dev/null
++++ b/dvwa/config/.htaccess
+@@ -0,0 +1,2 @@
++# Fixed V-03 (CWE-530): deny all direct HTTP requests to config directory.
++Require all denied
 diff --git a/dvwa/config/config.inc.php.dist b/dvwa/config/config.inc.php.dist
 index 022a597..af275a1 100644
 --- a/dvwa/config/config.inc.php.dist
@@ -521,6 +541,73 @@ index c7c1564..17f167a 100644
 -?>
 +// Fixed V-02 (CWE-78, CWE-184): replaced incomplete blacklist with unified IPv4 whitelist + shell-less proc_open().
 +require_once __DIR__ . '/safe_ping.php';
+diff --git a/dvwa/vulnerabilities/exec/source/safe_ping.php b/dvwa/vulnerabilities/exec/source/safe_ping.php
+new file mode 100644
+index 0000000..42c3dde
+--- /dev/null
++++ b/dvwa/vulnerabilities/exec/source/safe_ping.php
+@@ -0,0 +1,61 @@
++<?php
++
++/**
++ * Shared hardened ping handler for DVWA exec module (fixes V-01, V-02, V-04 / CWE-78, CWE-184, CWE-352).
++ *
++ * Security controls:
++ * 1. Mandatory anti-CSRF token validation on all security levels.
++ * 2. Strict IPv4 whitelist validation via filter_var(..., FILTER_VALIDATE_IP, FILTER_FLAG_IPV4).
++ * 3. Shell-less execution via proc_open() with an explicit argv array (never invokes /bin/sh).
++ * 4. Fixed packet count (-c 4) and timeout (-W 2) plus HTML output escaping.
++ */
++
++if( !isset( $html ) ) {
++	$html = '';
++}
++
++if( isset( $_POST[ 'Submit' ] ) ) {
++	$submittedToken = isset( $_POST[ 'user_token' ] ) && is_string( $_POST[ 'user_token' ] ) ? $_POST[ 'user_token' ] : '';
++	$sessionToken   = isset( $_SESSION[ 'session_token' ] ) && is_string( $_SESSION[ 'session_token' ] ) ? $_SESSION[ 'session_token' ] : '';
++	checkToken( $submittedToken, $sessionToken, 'index.php' );
++
++	$rawTarget   = isset( $_POST[ 'ip' ] ) && is_string( $_POST[ 'ip' ] ) ? trim( $_POST[ 'ip' ] ) : '';
++	$validatedIp = filter_var( $rawTarget, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 );
++	$ipLong      = ( $validatedIp !== false ) ? ip2long( $validatedIp ) : false;
++
++	if( $ipLong !== false ) {
++		// Integer round-trip canonicalization guarantees a pure dotted-quad IPv4 string.
++		$canonicalIp = long2ip( (int) $ipLong );
++		$command = stristr( php_uname( 's' ), 'Windows NT' )
++			? array( 'ping', '-n', '4', $canonicalIp )
++			: array( '/bin/ping', '-c', '4', '-W', '2', $canonicalIp );
++
++		$descriptors = array(
++			0 => array( 'pipe', 'r' ),
++			1 => array( 'pipe', 'w' ),
++			2 => array( 'pipe', 'w' ),
++		);
++
++		$cmdOutput = '';
++		$process   = proc_open( $command, $descriptors, $pipes );
++		if( is_resource( $process ) ) {
++			fclose( $pipes[0] );
++			$stdout = stream_get_contents( $pipes[1] );
++			$stderr = stream_get_contents( $pipes[2] );
++			fclose( $pipes[1] );
++			fclose( $pipes[2] );
++			proc_close( $process );
++
++			$cmdOutput = ( is_string( $stdout ) ? $stdout : '' ) . ( is_string( $stderr ) ? $stderr : '' );
++		} else {
++			$cmdOutput = 'ERROR: Unable to start ping process.';
++		}
++
++		$safeOutput = htmlspecialchars( $cmdOutput, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
++		$html      .= "<pre>{$safeOutput}</pre>";
++	} else {
++		$html .= '<pre>ERROR: You have entered an invalid IP.</pre>';
++	}
++}
++
++generateSessionToken();
 diff --git a/nginx.conf b/nginx.conf
 index 61204ad..41c9254 100644
 --- a/nginx.conf

@@ -8,7 +8,7 @@
 
 | Інструмент | Категорія | Версія / образ | Файл звіту | Сирі знахідки |
 |------------|-----------|----------------|------------|---------------|
-| Semgrep | SAST (taint + pattern) | `1.189.0` (`semgrep/semgrep:latest`) | `before/semgrep.json` | 29 (14 ERROR, 15 WARNING) |
+| Semgrep | SAST (taint + pattern) | `1.189.0` (`semgrep/semgrep:latest`) | `before/semgrep.json` | 29 (18 ERROR, 11 WARNING) |
 | PHPStan | SAST (типи / якість PHP) | `2.x` (`phpstan.phar`, level 2) | `before/phpstan.json` | 36 (у 18 файлах після `scanFiles`) |
 | Trivy FS | SCA (Composer) + Misconfig | `aquasec/trivy:latest` | `before/trivy_fs.json` | 0 у `composer.lock`; 4 у `dvwa/Dockerfile` |
 | Trivy Image | SCA (Debian 13.8 + Composer) | `aquasec/trivy:latest` | `before/trivy_image.json` | 1607 ОС (2 CRIT, 107 HIGH, 576 MED, 907 LOW, 15 UNK); 0 Composer |
@@ -27,7 +27,7 @@
 | F-06 | Semgrep | `dvwa/vulnerabilities/fi/source/high.php:7` (1 знахідка) | `tainted-filename` (CWE-918 → уточнено CWE-22/CWE-98) | **TP** | Перевірка `fnmatch("file*", $file)` обходиться URI `file:///etc/passwd` (LFI / Path Traversal, а не мережевий SSRF). |
 | F-07 | Semgrep | `dvwa/login.php:27` (1 знахідка) | `rgr23-php-weak-md5-password-hash` (CWE-916) | **TP** | Пароль хешується несоленим `md5($pass)` без криптографічної стійкості до перебору. |
 | F-08 | Semgrep | `dvwa/dvwa/includes/dvwaPage.inc.php:651` (1 знахідка) | `rgr23-php-weak-md5-password-hash` (уточнено CWE-330) | **TP (інший клас)** | Це генератор CSRF-токена `md5(uniqid())`, не хеш пароля (FP для CWE-916), але `uniqid()` передбачуваний за часом — реальний дефект CWE-330. |
-| F-09 | PHPStan | `exec/sqli/fi` (30 попереджень `might not be defined`); `sqli/test.php` (5), `session-input.php` (1) | PHPStan level 2 | **FP (30) / TP (6)** | 30 попереджень `$html`/`$page`/`$_DVWA` — FP через процедурні `require_once`; 5 викликів видаленого `mssql_*` і trailing whitespace після `?>` — TP якості коду. |
+| F-09 | PHPStan | `exec/sqli/fi` (31 попередження `might not be defined`); `sqli/test.php` (4 `mssql_*`), `session-input.php` (1) | PHPStan level 2 | **FP (31) / TP (5)** | 31 попередження про `$html`/`$page`/`$_DVWA`/`$database` — FP процедурних `require_once`; 4 виклики видаленого `mssql_*` і пробіл після `?>` у `session-input.php` — TP якості коду. |
 | F-10 | Trivy Image | `linux-libc-dev@6.12.122-1` | `CVE-2026-143060` (CVSS 9.1, CRITICAL) | **FP (Not Affected)** | Пакет містить лише заголовні файли C; вразливий модуль ядра `ksmbd` не запущений і не використовується DVWA. |
 | F-11 | Trivy Image | `libxml2@2.12.7+dfsg+really2.9.14-2.1+deb13u3` (+ 107 HIGH ОС) | `CVE-2026-6653` (CVSS 9.8 NVD / 5.9 RedHat, `fix=None`) | **TP (залишковий ризик)** | Патча в Debian 13.8 ще немає (`FixedVersion: None`); модуль `exec` не парсить зовнішній XML; віднесено до плану оновлень (Розділ 5). |
 | F-12 | Trivy FS | `dvwa/Dockerfile` (`DS-0002`, `DS-0029`, `DS-0013`, `DS-0026`) | `DS-0002` (HIGH, root user) | **TP (інфраструкт.)** | `DS-0029` вже виправлено в нашому `Dockerfile`; запуск master-процесу Apache від `root` — залишковий ризик (Розділ 5). |

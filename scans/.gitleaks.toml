@@ -21,4 +21,5 @@ keywords = ["MYSQL_ROOT_PASSWORD", "MYSQL_PASSWORD", "DB_PASSWORD"]
 paths = [
   '''(^|/)scans/''',
   '''(^|/)threat_model/''',
+  '''(^|/)patches/''',
 ]

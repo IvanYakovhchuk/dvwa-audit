@@ -27,26 +27,35 @@ def run_step(title: str, cmd: list[str], capture_to: Path | None = None) -> int:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("phase", choices=["before", "after"], default="before", nargs="?")
+    parser.add_argument("--source-dir", default=str(REPO_ROOT), help="Path to repository root to scan")
+    parser.add_argument("--image", default="rgr-dvwa-audit-dvwa:latest", help="Docker image tag to scan")
+    parser.add_argument("--skip-db-update", action="store_true", help="Reuse cached Trivy DB for identical before/after baseline")
     args = parser.parse_args()
 
+    src_root = Path(args.source_dir).resolve()
     out_dir = SCANS_DIR / args.phase
     out_dir.mkdir(parents=True, exist_ok=True)
-    mount = f"{REPO_ROOT}:/src"
+    mount = f"{src_root}:/src"
+    rules_mount = f"{REPO_ROOT / 'scans'}:/rules_src:ro"
+    out_mount = f"{out_dir}:/out"
+    trivy_db_flags = ["--skip-db-update"] if args.skip_db_update else []
 
-    # 1. Semgrep: official PHP/OWASP/Security-Audit + custom CWE-78 rule
+    # 1. Semgrep: official PHP/OWASP/Security-Audit + custom CWE-78 rule (including proc_open sink)
     run_step(
         "[1/5] Semgrep SAST (p/php, p/owasp-top-ten, p/security-audit + custom CWE-78 rule)",
         [
             "docker", "run", "--rm",
             "-v", mount,
+            "-v", rules_mount,
+            "-v", out_mount,
             "semgrep/semgrep:latest",
             "semgrep", "scan",
             "--config", "p/php",
             "--config", "p/owasp-top-ten",
             "--config", "p/security-audit",
-            "--config", "/src/scans/rules/custom_cwe78_php.yml",
+            "--config", "/rules_src/rules/custom_cwe78_php.yml",
             "--json",
-            "--output", f"/src/scans/{args.phase}/semgrep.json",
+            "--output", "/out/semgrep.json",
             "/src/dvwa/vulnerabilities/exec",
             "/src/dvwa/vulnerabilities/sqli",
             "/src/dvwa/vulnerabilities/fi",
@@ -64,10 +73,12 @@ def main():
         [
             "docker", "run", "--rm",
             "-v", mount,
-            "rgr-dvwa-audit-dvwa:latest",
+            "-v", rules_mount,
+            "-v", out_mount,
+            args.image,
             "sh", "-c",
             "curl -sL https://github.com/phpstan/phpstan/releases/latest/download/phpstan.phar -o /tmp/phpstan.phar "
-            f"&& php /tmp/phpstan.phar analyse -c /src/scans/phpstan.neon --error-format=json --no-progress > /src/scans/{args.phase}/phpstan.json ; true",
+            "&& php /tmp/phpstan.phar analyse -c /rules_src/phpstan.neon --error-format=json --no-progress > /out/phpstan.json ; true",
         ],
     )
 
@@ -77,25 +88,31 @@ def main():
         [
             "docker", "run", "--rm",
             "-v", mount,
+            "-v", out_mount,
+            "-v", "rgr23_trivy_cache:/root/.cache",
             "aquasec/trivy:latest",
             "fs", "--scanners", "vuln,misconfig",
+            *trivy_db_flags,
             "--format", "json",
-            "--output", f"/src/scans/{args.phase}/trivy_fs.json",
+            "--output", "/out/trivy_fs.json",
             "/src/dvwa",
         ],
     )
 
-    # 4. Trivy Image SCA + CycloneDX SBOM
+    # 4. Trivy Image SCA + CycloneDX SBOM (shared trivy-db cache)
     run_step(
         "[4a/5] Trivy Image SCA (OS + PHP dependencies)",
         [
             "docker", "run", "--rm",
             "-v", "/var/run/docker.sock:/var/run/docker.sock",
-            "-v", mount,
+            "-v", out_mount,
+            "-v", "rgr23_trivy_cache:/root/.cache",
             "aquasec/trivy:latest",
-            "image", "--format", "json",
-            "--output", f"/src/scans/{args.phase}/trivy_image.json",
-            "rgr-dvwa-audit-dvwa:latest",
+            "image",
+            *trivy_db_flags,
+            "--format", "json",
+            "--output", "/out/trivy_image.json",
+            args.image,
         ],
     )
     run_step(
@@ -103,11 +120,12 @@ def main():
         [
             "docker", "run", "--rm",
             "-v", "/var/run/docker.sock:/var/run/docker.sock",
-            "-v", mount,
+            "-v", out_mount,
+            "-v", "rgr23_trivy_cache:/root/.cache",
             "aquasec/trivy:latest",
             "image", "--format", "cyclonedx",
-            "--output", f"/src/scans/{args.phase}/sbom.json",
-            "rgr-dvwa-audit-dvwa:latest",
+            "--output", "/out/sbom.json",
+            args.image,
         ],
     )
 
@@ -117,11 +135,13 @@ def main():
         [
             "docker", "run", "--rm",
             "-v", mount,
+            "-v", rules_mount,
+            "-v", out_mount,
             "zricethezav/gitleaks:latest",
             "detect", "--source", "/src", "--no-git",
-            "--config", "/src/scans/.gitleaks.toml",
+            "--config", "/rules_src/.gitleaks.toml",
             "--report-format", "json",
-            "--report-path", f"/src/scans/{args.phase}/gitleaks.json",
+            "--report-path", "/out/gitleaks.json",
             "--exit-code", "0",
         ],
     )

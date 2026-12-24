@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:313b4313-ea76-4e20-bf6c-f103a28acde8",
+  "serialNumber": "urn:uuid:1cef51aa-c9bf-42e7-a21b-c029dc5c8cb0",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-20T15:43:08+00:00",
+    "timestamp": "2026-12-24T17:05:38+00:00",
     "tools": {
       "components": [
         {
@@ -20,9 +20,9 @@
       ]
     },
     "component": {
-      "bom-ref": "a322e193-caf0-47af-811a-c5a0d182ebf9",
+      "bom-ref": "836ef66e-d12a-4890-a595-92c2bf345c39",
       "type": "container",
-      "name": "rgr-dvwa-audit-dvwa:latest",
+      "name": "603bc7f3dcaa",
       "properties": [
         {
           "name": "aquasecurity:trivy:DiffID",
@@ -133,14 +133,6 @@
           "value": "https://github.com/digininja/DVWA"
         },
         {
-          "name": "aquasecurity:trivy:Reference",
-          "value": "rgr-dvwa-audit-dvwa:latest"
-        },
-        {
-          "name": "aquasecurity:trivy:RepoTag",
-          "value": "rgr-dvwa-audit-dvwa:latest"
-        },
-        {
           "name": "aquasecurity:trivy:SchemaVersion",
           "value": "2"
         },
@@ -153,7 +145,7 @@
   },
   "components": [
     {
-      "bom-ref": "bb723532-7a59-4d6a-adb6-69ebf9eea21d",
+      "bom-ref": "22b554e8-89c1-4ee1-8b08-d0989512a456",
       "type": "operating-system",
       "name": "debian",
       "version": "13.8",
@@ -169,7 +161,7 @@
       ]
     },
     {
-      "bom-ref": "f91f01c2-b084-4b7f-9a76-047ec8aa20b0",
+      "bom-ref": "e1b39d10-3ae4-49f0-b5fa-a64c8da276c3",
       "type": "application",
       "name": "var/www/html/vulnerabilities/api/vendor/composer/installed.json",
       "properties": [
@@ -14666,14 +14658,7 @@
   ],
   "dependencies": [
     {
-      "ref": "a322e193-caf0-47af-811a-c5a0d182ebf9",
-      "dependsOn": [
-        "bb723532-7a59-4d6a-adb6-69ebf9eea21d",
-        "f91f01c2-b084-4b7f-9a76-047ec8aa20b0"
-      ]
-    },
-    {
-      "ref": "bb723532-7a59-4d6a-adb6-69ebf9eea21d",
+      "ref": "22b554e8-89c1-4ee1-8b08-d0989512a456",
       "dependsOn": [
         "pkg:deb/debian/apache2@2.4.72-1~deb13u1?arch=amd64&distro=debian-13.8",
         "pkg:deb/debian/apt@3.0.4?arch=amd64&distro=debian-13.8",
@@ -14719,7 +14704,14 @@
       ]
     },
     {
-      "ref": "f91f01c2-b084-4b7f-9a76-047ec8aa20b0",
+      "ref": "836ef66e-d12a-4890-a595-92c2bf345c39",
+      "dependsOn": [
+        "22b554e8-89c1-4ee1-8b08-d0989512a456",
+        "e1b39d10-3ae4-49f0-b5fa-a64c8da276c3"
+      ]
+    },
+    {
+      "ref": "e1b39d10-3ae4-49f0-b5fa-a64c8da276c3",
       "dependsOn": [
         "pkg:composer/zircote/swagger-php@4.11.1"
       ]

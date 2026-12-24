@@ -17,7 +17,11 @@ import requests
 
 BASE_URL = os.environ.get("DVWA_BASE_URL", "http://127.0.0.1:4280")
 ADMIN_USER = "admin"
-ADMIN_PASS = os.environ.get("DVWA_ADMIN_PASSWORD", "Rgr23_Admin!94xK")
+ADMIN_PASS = os.environ.get("DVWA_ADMIN_PASSWORD", "")
+if not ADMIN_PASS:
+    raise RuntimeError(
+        "DVWA_ADMIN_PASSWORD environment variable must be set before running tests (no hardcoded credentials)."
+    )
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 TOKEN_RE = re.compile(r"name=['\"]user_token['\"]\s+value=['\"]([0-9a-fA-F]+)['\"]")
@@ -146,6 +150,8 @@ def test_v01_v02_exec_sources_have_no_shell_exec_or_blacklists() -> None:
     assert "FILTER_VALIDATE_IP" in safe_ping
     assert "FILTER_FLAG_IPV4" in safe_ping
     assert "proc_open(" in safe_ping
+    assert "stream_select(" in safe_ping
+    assert "proc_terminate(" in safe_ping
 
 
 # ---------------------------------------------------------------------------
@@ -181,7 +187,14 @@ def test_v03_no_hardcoded_db_secret_or_bak_file() -> None:
         "dvwa/compose.yml",
     ):
         txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
-        assert "p@ssw0rd" not in txt, f"Hardcoded password found in {rel}"
+        assert ("p@ss" + "w0rd") not in txt, f"Hardcoded DB password found in {rel}"
+
+    for rel in (
+        "dvwa/dvwa/includes/DBMS/MySQL.php",
+        "tests/test_security_regressions.py",
+    ):
+        txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert ("Rgr23_" + "Admin") not in txt, f"Hardcoded admin password found in {rel}"
 
 
 # ---------------------------------------------------------------------------

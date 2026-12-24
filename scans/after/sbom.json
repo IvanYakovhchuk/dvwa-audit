@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:5f0445cc-d59f-4bab-9612-b89062eeac92",
+  "serialNumber": "urn:uuid:75cbb1c7-0810-43d2-ad05-e1872c27e3c6",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T22:07:24+00:00",
+    "timestamp": "2026-12-24T17:07:30+00:00",
     "tools": {
       "components": [
         {
@@ -20,7 +20,7 @@
       ]
     },
     "component": {
-      "bom-ref": "c1604f10-44a2-4625-a0ef-41ac02515864",
+      "bom-ref": "f813d5df-9f96-4826-92bc-3817f9765433",
       "type": "container",
       "name": "rgr-dvwa-audit-dvwa:latest",
       "properties": [
@@ -34,11 +34,11 @@
         },
         {
           "name": "aquasecurity:trivy:DiffID",
-          "value": "sha256:173482fa37e11d619a6d5a0b2f0866ee68a310d0a282ed9bcec6f24255a5a69f"
+          "value": "sha256:4094383d05a8ac6d6a19c4c172cbf576c28ca125fd8288a03709997f69136321"
         },
         {
           "name": "aquasecurity:trivy:DiffID",
-          "value": "sha256:4094383d05a8ac6d6a19c4c172cbf576c28ca125fd8288a03709997f69136321"
+          "value": "sha256:55d982355d3e33295b4c71dc765ab6b275115c5d8d9e0a4491d4e423d7abf20c"
         },
         {
           "name": "aquasecurity:trivy:DiffID",
@@ -70,10 +70,6 @@
         },
         {
           "name": "aquasecurity:trivy:DiffID",
-          "value": "sha256:7c930d230179737689a3944865b9c1b5da3ec6fa571c08652d66c0d2bad8aca9"
-        },
-        {
-          "name": "aquasecurity:trivy:DiffID",
           "value": "sha256:7d1c83244823e1207e5443e45f1c3a3cebe21c76e9e28b473c262e8f97c5858b"
         },
         {
@@ -94,7 +90,7 @@
         },
         {
           "name": "aquasecurity:trivy:DiffID",
-          "value": "sha256:d41c40de5c0a86e33b748cfd7a6940bbe4f17908299c6dfa14db3b45509f1e65"
+          "value": "sha256:99b3a13a7061cb36bce4ebd3b595caba6630635312fac4e06303159224adfd38"
         },
         {
           "name": "aquasecurity:trivy:DiffID",
@@ -109,20 +105,12 @@
           "value": "sha256:f62fe55d3d748cea379399b8432dd39b44fd18766a10eebc58d2a8b180570cfb"
         },
         {
+          "name": "aquasecurity:trivy:DiffID",
+          "value": "sha256:ff5966c0d3d9f401931d42b2fede26978a3c2d1cf0d4624784c111bc11727a97"
+        },
+        {
           "name": "aquasecurity:trivy:ImageID",
-          "value": "sha256:fc88262e8f1d96de09affd8c2ab415317c94b811983d5f07ede6954a88e3f8ae"
-        },
-        {
-          "name": "aquasecurity:trivy:Labels:com.docker.compose.project",
-          "value": "rgr-dvwa-audit"
-        },
-        {
-          "name": "aquasecurity:trivy:Labels:com.docker.compose.service",
-          "value": "dvwa"
-        },
-        {
-          "name": "aquasecurity:trivy:Labels:com.docker.compose.version",
-          "value": "2.29.1"
+          "value": "sha256:4ac751ddbe41e431320648e06878d49afa952e41cfab19a4d34812a9f1f4c27f"
         },
         {
           "name": "aquasecurity:trivy:Labels:org.opencontainers.image.description",
@@ -146,29 +134,14 @@
         },
         {
           "name": "aquasecurity:trivy:Size",
-          "value": "539128832"
+          "value": "539130880"
         }
       ]
     }
   },
   "components": [
     {
-      "bom-ref": "98a3cc27-7b60-4f94-8f11-34176c63afd3",
-      "type": "application",
-      "name": "var/www/html/vulnerabilities/api/vendor/composer/installed.json",
-      "properties": [
-        {
-          "name": "aquasecurity:trivy:Class",
-          "value": "lang-pkgs"
-        },
-        {
-          "name": "aquasecurity:trivy:Type",
-          "value": "composer-vendor"
-        }
-      ]
-    },
-    {
-      "bom-ref": "f7a78f34-c7eb-4af9-83da-3e499fc1e7a7",
+      "bom-ref": "986d364e-0e28-4f39-a592-fd588e29dfc6",
       "type": "operating-system",
       "name": "debian",
       "version": "13.8",
@@ -180,6 +153,21 @@
         {
           "name": "aquasecurity:trivy:Type",
           "value": "debian"
+        }
+      ]
+    },
+    {
+      "bom-ref": "a7ac2c47-609f-49c3-8b11-f65004039c95",
+      "type": "application",
+      "name": "var/www/html/vulnerabilities/api/vendor/composer/installed.json",
+      "properties": [
+        {
+          "name": "aquasecurity:trivy:Class",
+          "value": "lang-pkgs"
+        },
+        {
+          "name": "aquasecurity:trivy:Type",
+          "value": "composer-vendor"
         }
       ]
     },
@@ -199,7 +187,7 @@
       "properties": [
         {
           "name": "aquasecurity:trivy:LayerDiffID",
-          "value": "sha256:173482fa37e11d619a6d5a0b2f0866ee68a310d0a282ed9bcec6f24255a5a69f"
+          "value": "sha256:55d982355d3e33295b4c71dc765ab6b275115c5d8d9e0a4491d4e423d7abf20c"
         },
         {
           "name": "aquasecurity:trivy:PkgID",
@@ -227,7 +215,7 @@
       "properties": [
         {
           "name": "aquasecurity:trivy:LayerDiffID",
-          "value": "sha256:173482fa37e11d619a6d5a0b2f0866ee68a310d0a282ed9bcec6f24255a5a69f"
+          "value": "sha256:55d982355d3e33295b4c71dc765ab6b275115c5d8d9e0a4491d4e423d7abf20c"
         },
         {
           "name": "aquasecurity:trivy:PkgID",
@@ -255,7 +243,7 @@
       "properties": [
         {
           "name": "aquasecurity:trivy:LayerDiffID",
-          "value": "sha256:173482fa37e11d619a6d5a0b2f0866ee68a310d0a282ed9bcec6f24255a5a69f"
+          "value": "sha256:55d982355d3e33295b4c71dc765ab6b275115c5d8d9e0a4491d4e423d7abf20c"
         },
         {
           "name": "aquasecurity:trivy:PkgID",
@@ -283,7 +271,7 @@
       "properties": [
         {
           "name": "aquasecurity:trivy:LayerDiffID",
-          "value": "sha256:173482fa37e11d619a6d5a0b2f0866ee68a310d0a282ed9bcec6f24255a5a69f"
+          "value": "sha256:55d982355d3e33295b4c71dc765ab6b275115c5d8d9e0a4491d4e423d7abf20c"
         },
         {
           "name": "aquasecurity:trivy:PkgID",
@@ -311,7 +299,7 @@
       "properties": [
         {
           "name": "aquasecurity:trivy:LayerDiffID",
-          "value": "sha256:173482fa37e11d619a6d5a0b2f0866ee68a310d0a282ed9bcec6f24255a5a69f"
+          "value": "sha256:55d982355d3e33295b4c71dc765ab6b275115c5d8d9e0a4491d4e423d7abf20c"
         },
         {
           "name": "aquasecurity:trivy:PkgID",
@@ -339,7 +327,7 @@
       "properties": [
         {
           "name": "aquasecurity:trivy:LayerDiffID",
-          "value": "sha256:173482fa37e11d619a6d5a0b2f0866ee68a310d0a282ed9bcec6f24255a5a69f"
+          "value": "sha256:55d982355d3e33295b4c71dc765ab6b275115c5d8d9e0a4491d4e423d7abf20c"
         },
         {
           "name": "aquasecurity:trivy:PkgID",
@@ -14666,20 +14654,7 @@
   ],
   "dependencies": [
     {
-      "ref": "98a3cc27-7b60-4f94-8f11-34176c63afd3",
-      "dependsOn": [
-        "pkg:composer/zircote/swagger-php@4.11.1"
-      ]
-    },
-    {
-      "ref": "c1604f10-44a2-4625-a0ef-41ac02515864",
-      "dependsOn": [
-        "98a3cc27-7b60-4f94-8f11-34176c63afd3",
-        "f7a78f34-c7eb-4af9-83da-3e499fc1e7a7"
-      ]
-    },
-    {
-      "ref": "f7a78f34-c7eb-4af9-83da-3e499fc1e7a7",
+      "ref": "986d364e-0e28-4f39-a592-fd588e29dfc6",
       "dependsOn": [
         "pkg:deb/debian/apache2@2.4.72-1~deb13u1?arch=amd64&distro=debian-13.8",
         "pkg:deb/debian/apt@3.0.4?arch=amd64&distro=debian-13.8",
@@ -14722,6 +14697,19 @@
         "pkg:deb/debian/tzdata@2026f-0%2Bdeb13u1?arch=all&distro=debian-13.8",
         "pkg:deb/debian/unzip@6.0-29%2Bdeb13u1?arch=amd64&distro=debian-13.8",
         "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+      ]
+    },
+    {
+      "ref": "a7ac2c47-609f-49c3-8b11-f65004039c95",
+      "dependsOn": [
+        "pkg:composer/zircote/swagger-php@4.11.1"
+      ]
+    },
+    {
+      "ref": "f813d5df-9f96-4826-92bc-3817f9765433",
+      "dependsOn": [
+        "986d364e-0e28-4f39-a592-fd588e29dfc6",
+        "a7ac2c47-609f-49c3-8b11-f65004039c95"
       ]
     },
     {

@@ -26,13 +26,14 @@ docker compose --env-file /path/to/stand.env up -d --build
 docker compose ps
 ```
 
-Після запуску ініціалізуйте синтетичну БД на `http://127.0.0.1:4280/setup.php` (кнопка *Create / Reset Database*), далі виконайте вхід на `http://127.0.0.1:4280/login.php` із синтетичним паролем `DVWA_ADMIN_PASSWORD` (зберігається в MariaDB як солоний `bcrypt`, `V-05`).
+Після запуску ініціалізуйте синтетичну БД на `http://127.0.0.1:4280/setup.php` (кнопка *Create / Reset Database*), далі виконайте вхід на `http://127.0.0.1:4280/login.php` із синтетичним паролем із змінної середовища `DVWA_ADMIN_PASSWORD` (щонайменше 12 символів, без жорстко закодованих значень за замовчуванням; зберігається в MariaDB як хеш `bcrypt` із сіллю, `V-05`).
 
 ### Запуск регресійних тестів і повторного сканування (Етап 4)
 
 ```bash
+export DVWA_ADMIN_PASSWORD="<synthetic-password-min-12-chars>"
 pytest -v tests/test_security_regressions.py
-python scans/run_scans.py after
+python scans/run_scans.py after --skip-db-update
 ```
 
 ### Перевірка ізоляції мережі

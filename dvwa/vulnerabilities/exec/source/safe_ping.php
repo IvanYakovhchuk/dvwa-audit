@@ -1,13 +1,13 @@
 <?php
 
 /**
- * Shared hardened ping handler for DVWA exec module (fixes V-01, V-02, V-04 / CWE-78, CWE-184, CWE-352).
+ * Shared hardened ping handler for DVWA exec module (fixes V-01, V-02, V-04, T-10).
  *
  * Security controls:
- * 1. Mandatory anti-CSRF token validation on all security levels.
- * 2. Strict IPv4 whitelist validation via filter_var(..., FILTER_VALIDATE_IP, FILTER_FLAG_IPV4).
+ * 1. Mandatory anti-CSRF token validation on all security levels (CWE-352).
+ * 2. Strict IPv4 whitelist validation via filter_var(..., FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) (CWE-78, CWE-184).
  * 3. Shell-less execution via proc_open() with an explicit argv array (never invokes /bin/sh).
- * 4. Fixed packet count (-c 4) and timeout (-W 2) plus HTML output escaping.
+ * 4. Hard wall-clock process timeout (10 s) via stream_select()/proc_terminate() + fixed -c 4 -W 2 flags (CWE-400).
  */
 
 if( !isset( $html ) ) {
@@ -36,17 +36,66 @@ if( isset( $_POST[ 'Submit' ] ) ) {
 			2 => array( 'pipe', 'w' ),
 		);
 
-		$cmdOutput = '';
-		$process   = proc_open( $command, $descriptors, $pipes );
+		$cmdOutput  = '';
+		$timedOut   = false;
+		$timeoutSec = 10.0;
+		$process    = proc_open( $command, $descriptors, $pipes );
 		if( is_resource( $process ) ) {
 			fclose( $pipes[0] );
-			$stdout = stream_get_contents( $pipes[1] );
-			$stderr = stream_get_contents( $pipes[2] );
+			stream_set_blocking( $pipes[1], false );
+			stream_set_blocking( $pipes[2], false );
+
+			$stdout   = '';
+			$stderr   = '';
+			$deadline = microtime( true ) + $timeoutSec;
+
+			while( true ) {
+				$read = array();
+				if( !feof( $pipes[1] ) ) {
+					$read[] = $pipes[1];
+				}
+				if( !feof( $pipes[2] ) ) {
+					$read[] = $pipes[2];
+				}
+				$status    = proc_get_status( $process );
+				$remaining = $deadline - microtime( true );
+				if( $remaining <= 0.0 && $status['running'] ) {
+					proc_terminate( $process, 9 );
+					$timedOut = true;
+					break;
+				}
+				if( empty( $read ) ) {
+					if( !$status['running'] ) {
+						break;
+					}
+					usleep( 50000 );
+					continue;
+				}
+				$write   = null;
+				$except  = null;
+				$waitSec = (int) floor( max( 0.0, $remaining ) );
+				$waitUs  = (int) ( ( max( 0.0, $remaining ) - $waitSec ) * 1000000 );
+				$ready   = @stream_select( $read, $write, $except, $waitSec, $waitUs );
+				if( $ready === false ) {
+					break;
+				}
+				foreach( $read as $stream ) {
+					$chunk = fread( $stream, 8192 );
+					if( is_string( $chunk ) && $chunk !== '' ) {
+						if( $stream === $pipes[1] ) {
+							$stdout .= $chunk;
+						} else {
+							$stderr .= $chunk;
+						}
+					}
+				}
+			}
+
 			fclose( $pipes[1] );
 			fclose( $pipes[2] );
 			proc_close( $process );
 
-			$cmdOutput = ( is_string( $stdout ) ? $stdout : '' ) . ( is_string( $stderr ) ? $stderr : '' );
+			$cmdOutput = $timedOut ? 'ERROR: Ping process timed out.' : ( $stdout . $stderr );
 		} else {
 			$cmdOutput = 'ERROR: Unable to start ping process.';
 		}

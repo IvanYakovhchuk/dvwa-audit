@@ -52,14 +52,19 @@ dvwaMessagePush( "'users' table was created." );
 $base_dir= str_replace ("setup.php", "", $_SERVER['SCRIPT_NAME']);
 $avatarUrl  = $base_dir . 'hackable/users/';
 
-// Fixed V-05 (CWE-916, CWE-521): unique synthetic passwords hashed via salted bcrypt (cost 12) + prepared statement.
+// Fixed V-05 (CWE-916, CWE-521) & V-03 (CWE-798): no hardcoded passwords; admin comes from env,
+// other synthetic accounts get unique CSPRNG passwords at setup time, all hashed via bcrypt (cost 12).
 $adminSeedPass = getenv( 'DVWA_ADMIN_PASSWORD' );
+if( $adminSeedPass === false || strlen( $adminSeedPass ) < 12 ) {
+	dvwaMessagePush( 'Setup aborted: DVWA_ADMIN_PASSWORD environment variable (min 12 chars) is required.' );
+	dvwaPageReload();
+}
 $seedUsers = array(
-	array( 1, 'admin',  'admin',   'admin',   ( $adminSeedPass !== false && $adminSeedPass !== '' ) ? $adminSeedPass : 'Rgr23_Admin!94xK', "{$avatarUrl}admin.jpg" ),
-	array( 2, 'Gordon', 'Brown',   'gordonb', 'Rgr23_Gordon!72mP', "{$avatarUrl}gordonb.jpg" ),
-	array( 3, 'Hack',   'Me',      '1337',    'Rgr23_User3!51qL',  "{$avatarUrl}1337.jpg" ),
-	array( 4, 'Pablo',  'Picasso', 'pablo',   'Rgr23_Pablo!83vN',  "{$avatarUrl}pablo.jpg" ),
-	array( 5, 'Bob',    'Smith',   'smithy',  'Rgr23_Smithy!64wT', "{$avatarUrl}smithy.jpg" ),
+	array( 1, 'admin',  'admin',   'admin',   $adminSeedPass,              "{$avatarUrl}admin.jpg" ),
+	array( 2, 'Gordon', 'Brown',   'gordonb', bin2hex( random_bytes( 16 ) ), "{$avatarUrl}gordonb.jpg" ),
+	array( 3, 'Hack',   'Me',      '1337',    bin2hex( random_bytes( 16 ) ), "{$avatarUrl}1337.jpg" ),
+	array( 4, 'Pablo',  'Picasso', 'pablo',   bin2hex( random_bytes( 16 ) ), "{$avatarUrl}pablo.jpg" ),
+	array( 5, 'Bob',    'Smith',   'smithy',  bin2hex( random_bytes( 16 ) ), "{$avatarUrl}smithy.jpg" ),
 );
 
 $insertStmt = mysqli_prepare(

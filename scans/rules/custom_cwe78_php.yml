@@ -31,6 +31,7 @@ rules:
       - pattern: system(...)
       - pattern: passthru(...)
       - pattern: popen(...)
+      - pattern: proc_open(...)
 
   - id: rgr23-php-weak-md5-password-hash
     languages: [php]
